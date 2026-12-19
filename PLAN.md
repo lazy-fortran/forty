@@ -18,8 +18,8 @@ server and a window of its own.
       file's type to the app that answers `tool --list`.
 - [x] `forty mcp`: the five verbs as one MCP server, renders as images.
 - [x] `forty ask`: Forty headless on a local model with the apps' tools.
-- [ ] Registered for Claude Code, Codex, Pi, Antigravity and hackl in place
-      of `fortoffice mcp`.
+- [x] Registered for Claude Code, Codex, Pi, Antigravity and hackl in place
+      of `fortoffice mcp` (prompts' MCP catalog).
 
 ## F3: Forty everywhere
 
@@ -28,5 +28,5 @@ server and a window of its own.
 - [ ] fortphoto as the second app: drawing, layers, filters.
 - [ ] Running apps found through their local APIs, so Forty in one app acts
       in the others.
-- [ ] `forty` without arguments: Forty's own window, with voice and pen
-      later; FortShell hosts the kinds directly.
+- [x] `forty` without arguments or with files: Forty's own window.
+- [ ] Voice and pen in Forty's window; FortShell hosts the kinds directly.

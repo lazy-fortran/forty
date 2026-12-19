@@ -17,7 +17,7 @@ module forty_cli
     implicit none
     private
 
-    public :: cli_main, verb_call, ask
+    public :: cli_main, verb_call, ask, ask_start, ask_step
 
     type(app_t), allocatable, save :: apps(:)
     character(len=*), parameter :: NL = achar(10)
@@ -71,8 +71,8 @@ contains
             print '(a)', out
             if (failed) stop 1, quiet=.true.
         case ("", "-h", "--help", "help")
-            print '(a)', "forty apps | forty read|find|edit|render|export FILE [JSON] | forty mcp | " // &
-                'forty ask "REQUEST" [FILE...]'
+            print '(a)', "forty [FILE...] | forty apps | forty read|find|edit|render|export FILE [JSON] | " // &
+                'forty mcp | forty ask "REQUEST" [FILE...]'
         case default
             print '(a)', "forty: unknown command " // cmd // "; try forty --help"
             stop 2, quiet=.true.
@@ -159,12 +159,31 @@ contains
         character(len=:), allocatable, intent(out) :: out
         logical, intent(out) :: failed
         type(brain_t) :: b
-        character(len=:), allocatable :: tools, pictures, outs(:)
+        logical :: finished
+        call ask_start(b, request, files, out, failed)
+        if (failed) return
+        do
+            call ask_step(b, out, finished, failed)
+            if (finished) return
+            call execute_command_line("sleep 0.05")
+        end do
+    end subroutine ask
+
+    subroutine ask_start(b, request, files, out, failed)
+        !! The request sent to the model (FORTY_ENDPOINT, FORTY_MODEL,
+        !! FORTY_KEY) with the apps' tools; `failed` with the reason in `out`
+        !! when there are no apps.
+        type(brain_t), intent(inout) :: b
+        character(*), intent(in) :: request, files
+        character(len=:), allocatable, intent(out) :: out
+        logical, intent(out) :: failed
+        character(len=:), allocatable :: tools
         character(len=4096) :: env
-        integer :: n, v, a, t, k, state
         character(len=8) :: no_commands(0)
-        logical :: bad
+        integer :: n, v, a, t
         failed = .true.
+        out = ""
+        if (.not. allocated(apps)) call apps_find(apps)
         call get_environment_variable("FORTY_ENDPOINT", env, n)
         b%endpoint = "http://127.0.0.1:8080/v1"
         if (n > 0) b%endpoint = trim(env)
@@ -192,37 +211,48 @@ contains
         end if
         b%tools = brain_tools(no_commands, tools)
         call brain_ask(b, SYSTEM, request, "Files:" // NL // files)
-        do
-            state = brain_poll(b)
-            select case (state)
-            case (BRAIN_BUSY)
-                call execute_command_line("sleep 0.05")
-            case (BRAIN_CALLS)
-                allocate (character(len=65536) :: outs(b%n_calls))
-                pictures = ""
-                do k = 1, b%n_calls
-                    block
-                        character(len=:), allocatable :: one
-                        call verb_call(b%calls(k)%name, b%calls(k)%args, one, bad)
-                        outs(k) = one
-                        if (b%calls(k)%name == "render" .and. .not. bad) then
-                            if (len(pictures) > 0 .and. len(brain_images(one, .false.)) > 0) pictures = pictures // ","
-                            pictures = pictures // brain_images(one, .false.)
-                        end if
-                    end block
-                end do
-                call brain_results(b, outs, pictures)
-                deallocate (outs)
-            case (BRAIN_DONE)
-                out = b%answer
-                failed = .false.
-                return
-            case default
-                out = "Forty could not finish: " // b%error
-                return
-            end select
-        end do
-    end subroutine ask
+        failed = .false.
+    end subroutine ask_start
+
+    subroutine ask_step(b, out, finished, failed)
+        !! What arrived from the model: tool calls run and answered (pages
+        !! it rendered shown to it), or its answer in `out` once finished.
+        type(brain_t), intent(inout) :: b
+        character(len=:), allocatable, intent(out) :: out
+        logical, intent(out) :: finished, failed
+        character(len=:), allocatable :: pictures, one, images
+        character(len=:), allocatable :: outs(:)
+        integer :: k
+        logical :: bad
+        finished = .false.
+        failed = .false.
+        out = ""
+        if (allocated(b%answer)) out = b%answer
+        select case (brain_poll(b))
+        case (BRAIN_BUSY)
+            continue
+        case (BRAIN_CALLS)
+            allocate (character(len=65536) :: outs(b%n_calls))
+            pictures = ""
+            do k = 1, b%n_calls
+                call verb_call(b%calls(k)%name, b%calls(k)%args, one, bad)
+                outs(k) = one
+                if (b%calls(k)%name == "render" .and. .not. bad) then
+                    images = brain_images(one, .false.)
+                    if (len(pictures) > 0 .and. len(images) > 0) pictures = pictures // ","
+                    pictures = pictures // images
+                end if
+            end do
+            call brain_results(b, outs, pictures)
+        case (BRAIN_DONE)
+            out = b%answer
+            finished = .true.
+        case default
+            out = "Forty could not finish: " // b%error
+            finished = .true.
+            failed = .true.
+        end select
+    end subroutine ask_step
 
     ! --- helpers --------------------------------------------------------------------------
 
