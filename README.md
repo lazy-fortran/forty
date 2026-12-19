@@ -24,7 +24,8 @@ The file's type chooses the app. An app joins by answering
 running `APP tool NAME ARGS-FILE`. `FORTY_APPS` names the apps to ask
 (colon-separated), else the known ones on the PATH. `forty ask` uses an
 OpenAI-compatible endpoint: `FORTY_ENDPOINT` (default
-`http://127.0.0.1:8080/v1`), `FORTY_MODEL`, `FORTY_KEY`.
+`http://127.0.0.1:8080/v1`), `FORTY_MODEL`, `FORTY_KEY`, and `FORTY_EFFORT`,
+the reasoning effort (default `high`; empty for the server's own).
 
 As a library, forty gives an app the character (`forty_face`) and its
 model client with the tool loop (`forty_brain`); the app adds its prompt,

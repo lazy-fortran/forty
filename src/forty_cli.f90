@@ -8,7 +8,7 @@ module forty_cli
     !!     forty mcp                       the verbs as one MCP server
     !!     forty ask "REQUEST" [FILE...]   Forty does it on a local model
     !!                                     (FORTY_ENDPOINT, FORTY_MODEL,
-    !!                                     FORTY_KEY)
+    !!                                     FORTY_KEY, FORTY_EFFORT: high)
     use fortmcp, only: mcp_server_t, mcp_server_init, mcp_server_add_tool, mcp_server_run, mcp_extract_param
     use fortstd_json_build, only: json_escape_string
     use forty_apps, only: app_t, apps_find, app_for, app_tool, app_call, VERBS
@@ -160,6 +160,7 @@ contains
         logical, intent(out) :: failed
         type(brain_t) :: b
         logical :: finished
+        call headless_network()
         call ask_start(b, request, files, out, failed)
         if (failed) return
         do
@@ -193,6 +194,9 @@ contains
         call get_environment_variable("FORTY_KEY", env, n)
         b%key = ""
         if (n > 0) b%key = trim(env)
+        call get_environment_variable("FORTY_EFFORT", env, n)
+        b%effort = "high"
+        if (n > 0) b%effort = trim(env)
         tools = ""
         do v = 1, size(VERBS)
             do a = 1, size(apps)
@@ -237,6 +241,8 @@ contains
             do k = 1, b%n_calls
                 call verb_call(b%calls(k)%name, b%calls(k)%args, one, bad)
                 outs(k) = one
+                if (tracing()) write (0, '(a)') "forty: " // b%calls(k)%name // " " // clip(b%calls(k)%args, 400) // &
+                    NL // "  -> " // clip(one, 400)
                 if (b%calls(k)%name == "render" .and. .not. bad) then
                     images = brain_images(one, .false.)
                     if (len(pictures) > 0 .and. len(images) > 0) pictures = pictures // ","
@@ -254,7 +260,34 @@ contains
         end select
     end subroutine ask_step
 
+    subroutine headless_network()
+        !! FortUI without a window, with its POSIX network for the model's
+        !! stream (a window brings its own).
+        use iso_c_binding, only: c_null_funptr
+        use fortui_backends, only: ui_init
+        use fortui_net, only: net_use
+        use fortui_net_posix, only: posix_transport
+        integer :: stat
+        call ui_init("headless", 80, 24, "forty", stat=stat)
+        call net_use(posix_transport(c_null_funptr))
+    end subroutine headless_network
+
     ! --- helpers --------------------------------------------------------------------------
+
+    logical function tracing()
+        !! FORTY_TRACE set: each tool call and its answer on standard error.
+        integer :: n
+        call get_environment_variable("FORTY_TRACE", length=n)
+        tracing = n > 0
+    end function tracing
+
+    function clip(t, n) result(s)
+        character(*), intent(in) :: t
+        integer, intent(in) :: n
+        character(len=:), allocatable :: s
+        s = t
+        if (len(s) > n) s = s(:n) // "..."
+    end function clip
 
     function arg(k) result(s)
         integer, intent(in) :: k

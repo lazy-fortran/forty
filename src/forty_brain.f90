@@ -19,7 +19,7 @@ module forty_brain
         json_value, brain_images
     integer, parameter, public :: BRAIN_IDLE = 0, BRAIN_BUSY = 1, BRAIN_DONE = 2, BRAIN_FAILED = 3, &
         BRAIN_CALLS = 4
-    integer, parameter :: MAX_ROUNDS = 8, MAX_CALLS = 8
+    integer, parameter :: MAX_ROUNDS = 16, MAX_CALLS = 8
     character(len=2), parameter :: CRLF = achar(13) // achar(10)
 
     type :: pair_t
@@ -32,6 +32,9 @@ module forty_brain
 
     type :: brain_t
         character(len=:), allocatable :: endpoint, model, key
+        ! how hard a reasoning model thinks (low, medium, high, xhigh), "" for
+        ! the server's default
+        character(len=:), allocatable :: effort
         integer :: state = BRAIN_IDLE
         ! the conversation as JSON messages, comma-separated, and the tools
         character(len=:), allocatable :: messages, tools
@@ -77,8 +80,11 @@ contains
             b%calls(k) = call_t()
         end do
         b%rounds = b%rounds + 1
-        body = '{"model":' // jstr(b%model) // ',"stream":true,"max_tokens":1024,' // &
-            '"messages":[' // b%messages // '],"tools":' // b%tools // '}'
+        ! room for a reasoning model's thinking before its tool calls
+        body = '{"model":' // jstr(b%model) // ',"stream":true,"max_tokens":16384,'
+        if (.not. allocated(b%effort)) b%effort = ""
+        if (len(b%effort) > 0) body = body // '"reasoning_effort":' // jstr(b%effort) // ','
+        body = body // '"messages":[' // b%messages // '],"tools":' // b%tools // '}'
         headers = ""
         if (len(b%key) > 0) headers = "Authorization: Bearer " // b%key // CRLF
         call net_stream_open(b%s, b%endpoint // "/chat/completions", body=body, headers=headers)
