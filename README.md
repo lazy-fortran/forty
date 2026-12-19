@@ -8,6 +8,7 @@ model, looking at the pages it changes.
 `forty` is also the command that agents and scripts use to work on the
 apps' documents, whatever the app:
 
+    forty [FILE...]                     Forty's window, for these files
     forty apps                          the installed apps and their file types
     forty read   FILE [JSON]            read a document
     forty find   FILE '{"query":"..."}' find text in it
