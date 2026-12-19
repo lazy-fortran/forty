@@ -215,9 +215,11 @@ contains
         character(len=:), allocatable :: path
         integer(kind=1), allocatable :: bytes(:)
         type(status_t) :: st
-        integer :: ios, k
+        integer :: ios, k, cs
         path = scratch("out.json")
-        call execute_command_line(command // " > " // path // " 2>/dev/null", exitstat=ios)
+        ! a program that is not there fails quietly (gfortran stops the
+        ! caller on a failed command unless it asks for cmdstat)
+        call execute_command_line(command // " > " // path // " 2>/dev/null", exitstat=ios, cmdstat=cs)
         out = ""
         call read_file(path, bytes, st)
         if (.not. st%ok()) return
