@@ -89,9 +89,10 @@ contains
             '  echo "{\"result\":\"$2 $(cat $3 | tr -d ''\"'')\",\"error\":false}"' // achar(10) // &
             'fi' // achar(10)), st)
         call execute_command_line("chmod +x " // script, exitstat=ios)
-        if (setenv("FORTY_APPS" // c_null_char, script // c_null_char, 1_c_int) /= 0) error stop "setenv"
+        if (setenv("FORTY_APPS" // c_null_char, "no-such-app-anywhere:" // script // c_null_char, 1_c_int) /= 0) &
+            error stop "setenv"
         call apps_find(apps)
-        call check(size(apps) == 1, "the stand-in app found")
+        call check(size(apps) == 1, "the stand-in app found, a missing one passed over")
         if (size(apps) /= 1) return
         call check(apps(1)%name == "fake" .and. app_for(apps, "/x/a.FK") == 1 .and. app_for(apps, "a.docx") == 0, &
             "chosen by the file's type")
