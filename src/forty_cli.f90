@@ -1,0 +1,261 @@
+module forty_cli
+    !! The forty command:
+    !!
+    !!     forty apps                      the apps, their file types and tools
+    !!     forty read|find|edit|render|export FILE [JSON]
+    !!                                     the verb's tool of FILE's app, with
+    !!                                     JSON's further arguments
+    !!     forty mcp                       the verbs as one MCP server
+    !!     forty ask "REQUEST" [FILE...]   Forty does it on a local model
+    !!                                     (FORTY_ENDPOINT, FORTY_MODEL,
+    !!                                     FORTY_KEY)
+    use fortmcp, only: mcp_server_t, mcp_server_init, mcp_server_add_tool, mcp_server_run, mcp_extract_param
+    use fortstd_json_build, only: json_escape_string
+    use forty_apps, only: app_t, apps_find, app_for, app_tool, app_call, VERBS
+    use forty_brain, only: brain_t, brain_ask, brain_poll, brain_results, brain_tools, brain_images, json_value, &
+        BRAIN_BUSY, BRAIN_DONE, BRAIN_FAILED, BRAIN_CALLS
+    implicit none
+    private
+
+    public :: cli_main, verb_call, ask
+
+    type(app_t), allocatable, save :: apps(:)
+    character(len=*), parameter :: NL = achar(10)
+    character(len=*), parameter :: SYSTEM = "You are Forty, the assistant of the lazy-fortran apps, a cheerful " // &
+        "punch card. You work on the user's files with the tools read, find, edit, render and export, each " // &
+        "given the file's absolute path. Read or find first to get the addresses edits take, then make the " // &
+        "changes in as few edit calls as you can. Say you did something only if the tool's answer shows it, " // &
+        "and fix the problems an edit's answer lists. After changing how a document looks, render it and look " // &
+        "at the pages before you answer. Answer in at most three short sentences, in the language of the " // &
+        "request, without markdown."
+
+contains
+
+    subroutine cli_main()
+        character(len=:), allocatable :: cmd, file, extra, out, request, files
+        logical :: failed
+        integer :: k, n
+        cmd = arg(1)
+        select case (cmd)
+        case ("apps")
+            call apps_find(apps)
+            if (size(apps) == 0) then
+                print '(a)', "No apps found: install fortoffice, or name apps in FORTY_APPS."
+                return
+            end if
+            do k = 1, size(apps)
+                print '(a)', apps(k)%name // " (" // apps(k)%command // "): " // joined(apps(k)%extensions)
+            end do
+        case ("read", "find", "edit", "render", "export")
+            file = arg(2)
+            extra = arg(3)
+            if (len(file) == 0) then
+                print '(a)', "usage: forty " // cmd // " FILE [JSON]"
+                stop 2, quiet=.true.
+            end if
+            call apps_find(apps)
+            call verb_call(cmd, merged(file, extra), out, failed)
+            print '(a)', out
+            if (failed) stop 1, quiet=.true.
+        case ("mcp")
+            call serve()
+        case ("ask")
+            request = arg(2)
+            files = ""
+            n = command_argument_count()
+            do k = 3, n
+                files = files // arg(k) // NL
+            end do
+            call apps_find(apps)
+            call ask(request, files, out, failed)
+            print '(a)', out
+            if (failed) stop 1, quiet=.true.
+        case ("", "-h", "--help", "help")
+            print '(a)', "forty apps | forty read|find|edit|render|export FILE [JSON] | forty mcp | " // &
+                'forty ask "REQUEST" [FILE...]'
+        case default
+            print '(a)', "forty: unknown command " // cmd // "; try forty --help"
+            stop 2, quiet=.true.
+        end select
+    end subroutine cli_main
+
+    subroutine verb_call(verb, args, out, failed)
+        !! The verb's tool of the app for the file `args` name.
+        character(*), intent(in) :: verb, args
+        character(len=:), allocatable, intent(out) :: out
+        logical, intent(out) :: failed
+        character(len=:), allocatable :: file
+        integer :: a, t
+        failed = .true.
+        if (.not. allocated(apps)) call apps_find(apps)
+        file = json_value(args, "file")
+        if (len(file) == 0) then
+            out = "Missing file: the absolute path of the document."
+            return
+        end if
+        a = app_for(apps, file)
+        if (a == 0) then
+            out = "No installed app opens " // file // "; forty apps lists them."
+            return
+        end if
+        t = app_tool(apps(a), verb)
+        if (t == 0) then
+            out = apps(a)%name // " cannot " // verb // " " // file // "."
+            return
+        end if
+        call app_call(apps(a), apps(a)%tools(t)%name, args, out, failed)
+    end subroutine verb_call
+
+    ! --- MCP ------------------------------------------------------------------------------
+
+    subroutine serve()
+        !! The five verbs as MCP tools, each described by the first app that
+        !! has it and naming every app's file types.
+        type(mcp_server_t) :: s
+        integer :: v, a, t
+        character(len=:), allocatable :: kinds
+        call apps_find(apps)
+        kinds = ""
+        do a = 1, size(apps)
+            if (a > 1) kinds = kinds // ", "
+            kinds = kinds // joined(apps(a)%extensions)
+        end do
+        call mcp_server_init(s, "forty", "The lazy-fortran apps' documents (" // kinds // ") read, found, edited, " // &
+            "rendered and exported.")
+        do v = 1, size(VERBS)
+            do a = 1, size(apps)
+                t = app_tool(apps(a), trim(VERBS(v)))
+                if (t == 0) cycle
+                call mcp_server_add_tool(s, trim(VERBS(v)), apps(a)%tools(t)%description // " Files: " // kinds // &
+                    ".", apps(a)%tools(t)%schema, apps(a)%tools(t)%annotations)
+                exit
+            end do
+        end do
+        call mcp_server_run(s, act)
+    end subroutine serve
+
+    subroutine act(action, params, response, is_error)
+        character(len=*), intent(in) :: action, params
+        character(len=:), allocatable, intent(out) :: response
+        logical, intent(out) :: is_error
+        character(len=:), allocatable :: args, images
+        call mcp_extract_param(params, "arguments", args)
+        if (len_trim(args) == 0) args = "{}"
+        call verb_call(action, args, response, is_error)
+        ! rendered pages as images the agent can look at
+        if (action == "render" .and. .not. is_error) then
+            images = brain_images(response, .true.)
+            if (len(images) > 0) response = '{"content":[{"type":"text","text":"' // json_escape_string(response) // &
+                '"},' // images // '],"isError":false}'
+        end if
+    end subroutine act
+
+    ! --- Forty on its own -----------------------------------------------------------------
+
+    subroutine ask(request, files, out, failed)
+        !! Forty does `request` with the apps' tools on the files (one a
+        !! line), looking at what it renders, until it answers in words.
+        character(*), intent(in) :: request, files
+        character(len=:), allocatable, intent(out) :: out
+        logical, intent(out) :: failed
+        type(brain_t) :: b
+        character(len=:), allocatable :: tools, pictures, outs(:)
+        character(len=4096) :: env
+        integer :: n, v, a, t, k, state
+        character(len=8) :: no_commands(0)
+        logical :: bad
+        failed = .true.
+        call get_environment_variable("FORTY_ENDPOINT", env, n)
+        b%endpoint = "http://127.0.0.1:8080/v1"
+        if (n > 0) b%endpoint = trim(env)
+        call get_environment_variable("FORTY_MODEL", env, n)
+        b%model = "local"
+        if (n > 0) b%model = trim(env)
+        call get_environment_variable("FORTY_KEY", env, n)
+        b%key = ""
+        if (n > 0) b%key = trim(env)
+        tools = ""
+        do v = 1, size(VERBS)
+            do a = 1, size(apps)
+                t = app_tool(apps(a), trim(VERBS(v)))
+                if (t == 0) cycle
+                if (len(tools) > 0) tools = tools // ","
+                tools = tools // '{"type":"function","function":{"name":"' // trim(VERBS(v)) // '","description":"' // &
+                    json_escape_string(apps(a)%tools(t)%description) // '","parameters":' // &
+                    apps(a)%tools(t)%schema // '}}'
+                exit
+            end do
+        end do
+        if (len(tools) == 0) then
+            out = "No apps found: install fortoffice, or name apps in FORTY_APPS."
+            return
+        end if
+        b%tools = brain_tools(no_commands, tools)
+        call brain_ask(b, SYSTEM, request, "Files:" // NL // files)
+        do
+            state = brain_poll(b)
+            select case (state)
+            case (BRAIN_BUSY)
+                call execute_command_line("sleep 0.05")
+            case (BRAIN_CALLS)
+                allocate (character(len=65536) :: outs(b%n_calls))
+                pictures = ""
+                do k = 1, b%n_calls
+                    block
+                        character(len=:), allocatable :: one
+                        call verb_call(b%calls(k)%name, b%calls(k)%args, one, bad)
+                        outs(k) = one
+                        if (b%calls(k)%name == "render" .and. .not. bad) then
+                            if (len(pictures) > 0 .and. len(brain_images(one, .false.)) > 0) pictures = pictures // ","
+                            pictures = pictures // brain_images(one, .false.)
+                        end if
+                    end block
+                end do
+                call brain_results(b, outs, pictures)
+                deallocate (outs)
+            case (BRAIN_DONE)
+                out = b%answer
+                failed = .false.
+                return
+            case default
+                out = "Forty could not finish: " // b%error
+                return
+            end select
+        end do
+    end subroutine ask
+
+    ! --- helpers --------------------------------------------------------------------------
+
+    function arg(k) result(s)
+        integer, intent(in) :: k
+        character(len=:), allocatable :: s
+        integer :: n
+        call get_command_argument(k, length=n)
+        allocate (character(len=n) :: s)
+        if (n > 0) call get_command_argument(k, s)
+    end function arg
+
+    function merged(file, extra) result(json)
+        !! {"file":FILE} with the members of JSON object `extra` added.
+        character(*), intent(in) :: file, extra
+        character(len=:), allocatable :: json, inner
+        json = '{"file":"' // json_escape_string(file) // '"'
+        inner = trim(adjustl(extra))
+        if (len(inner) >= 2) then
+            if (inner(1:1) == "{" .and. len_trim(inner(2:len(inner) - 1)) > 0) json = json // "," // inner(2:len(inner) - 1)
+        end if
+        json = json // "}"
+    end function merged
+
+    function joined(list) result(s)
+        character(*), intent(in) :: list(:)
+        character(len=:), allocatable :: s
+        integer :: k
+        s = ""
+        do k = 1, size(list)
+            if (k > 1) s = s // " "
+            s = s // trim(list(k))
+        end do
+    end function joined
+
+end module forty_cli
