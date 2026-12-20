@@ -9,12 +9,13 @@ pages it changes.
 
 `forty` is also **one command line and one MCP server for the documents of
 every app**: AI agents and scripts read, find, edit, render and export
-documents with it, whatever the app.
+documents with it, whatever the app, see which documents are open and present
+a deck live.
 
 ## MCP for AI agents
 
 ```sh
-forty mcp                           # read, find, edit, render, export over MCP (stdio)
+forty mcp                           # read, find, edit, render, export, present, open over MCP (stdio)
 ```
 
 Register it with any MCP client, for example
@@ -24,7 +25,8 @@ Register it with any MCP client, for example
 ```
 
 An edit to a file open in an app's window happens in that window, as one undo
-step.
+step, also while it shows the file as a slide show; `open` lists those files
+and `present` starts, steps, moves and ends the show.
 
 ## Command line
 
@@ -34,6 +36,8 @@ forty find   FILE '{"query":"..."}' # find text in it
 forty edit   FILE '{"edits":[...]}' # change it
 forty render FILE '{"pages":"1"}'   # look at pages as images
 forty export FILE '{"out":"..."}'   # export it (PDF)
+forty present FILE '{"action":"next"}' # drive its slide show in its window
+forty open                          # the documents open in the apps' windows
 forty ask "REQUEST" [FILE...]       # Forty does it on a model
 forty apps                          # the installed apps and their file types
 forty [FILE...]                     # Forty's window, for these files

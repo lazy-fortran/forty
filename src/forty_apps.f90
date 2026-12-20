@@ -15,7 +15,10 @@ module forty_apps
 
     public :: app_t, tool_t, apps_find, app_for, app_tool, app_call, VERBS
 
-    character(len=7), parameter :: VERBS(5) = [character(7) :: "read", "find", "edit", "render", "export"]
+    ! the verbs on files, then those on what is open: present drives a deck's
+    ! show in its window, open lists the documents the windows hold
+    character(len=7), parameter :: VERBS(7) = [character(7) :: "read", "find", "edit", "render", "export", &
+        "present", "open"]
     character(len=16), parameter :: KNOWN(1) = [character(16) :: "fortoffice"]
 
     type :: tool_t
