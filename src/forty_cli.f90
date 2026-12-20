@@ -2,7 +2,8 @@ module forty_cli
     !! The forty command:
     !!
     !!     forty apps                      the apps, their file types and tools
-    !!     forty read|find|edit|render|export FILE [JSON]
+    !!     forty read|find|edit|render|export|present FILE [JSON]
+    !!     forty open                      the documents open in windows
     !!                                     the verb's tool of FILE's app, with
     !!                                     JSON's further arguments
     !!     forty mcp                       the verbs as one MCP server
@@ -46,7 +47,12 @@ contains
             do k = 1, size(apps)
                 print '(a)', apps(k)%name // " (" // apps(k)%command // "): " // joined(apps(k)%extensions)
             end do
-        case ("read", "find", "edit", "render", "export")
+        case ("open")
+            call apps_find(apps)
+            call verb_call(cmd, "{}", out, failed)
+            print '(a)', out
+            if (failed) stop 1, quiet=.true.
+        case ("read", "find", "edit", "render", "export", "present")
             file = arg(2)
             extra = arg(3)
             if (len(file) == 0) then
@@ -71,8 +77,8 @@ contains
             print '(a)', out
             if (failed) stop 1, quiet=.true.
         case ("", "-h", "--help", "help")
-            print '(a)', "forty [FILE...] | forty apps | forty read|find|edit|render|export FILE [JSON] | " // &
-                'forty mcp | forty ask "REQUEST" [FILE...]'
+            print '(a)', "forty [FILE...] | forty apps | forty read|find|edit|render|export|present FILE [JSON] | " // &
+                'forty open | forty mcp | forty ask "REQUEST" [FILE...]'
         case default
             print '(a)', "forty: unknown command " // cmd // "; try forty --help"
             stop 2, quiet=.true.
@@ -84,10 +90,24 @@ contains
         character(*), intent(in) :: verb, args
         character(len=:), allocatable, intent(out) :: out
         logical, intent(out) :: failed
-        character(len=:), allocatable :: file
+        character(len=:), allocatable :: file, one
         integer :: a, t
+        logical :: one_failed
         failed = .true.
         if (.not. allocated(apps)) call apps_find(apps)
+        if (verb == "open") then
+            ! every app's open documents
+            out = ""
+            failed = .false.
+            do a = 1, size(apps)
+                t = app_tool(apps(a), verb)
+                if (t == 0) cycle
+                call app_call(apps(a), apps(a)%tools(t)%name, "{}", one, one_failed)
+                if (.not. one_failed) out = out // one
+            end do
+            if (len(out) == 0) out = "No document is open in an app's window."
+            return
+        end if
         file = json_value(args, "file")
         if (len(file) == 0) then
             out = "Missing file: the absolute path of the document."
@@ -109,8 +129,8 @@ contains
     ! --- MCP ------------------------------------------------------------------------------
 
     subroutine serve()
-        !! The five verbs as MCP tools, each described by the first app that
-        !! has it and naming every app's file types.
+        !! The verbs as MCP tools, each described by the first app that has
+        !! it and naming every app's file types.
         type(mcp_server_t) :: s
         integer :: v, a, t
         character(len=:), allocatable :: kinds
