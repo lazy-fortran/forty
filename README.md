@@ -1,5 +1,7 @@
 # forty
 
+<img src="doc/forty.png" alt="Forty, a punch card with a face" width="240" align="right">
+
 Forty is the assistant of the lazy-fortran apps: a punch card, as Fortran
 programs once were, with a face. It lives in the corner of an app's window
 (fortoffice today) and does what you ask with that app's tools on a local
