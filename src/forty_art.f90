@@ -200,26 +200,66 @@ contains
 
     subroutine fill(p, xy, col, alpha)
         !! Polygon xy(2, n) in part units, nonzero rule, 4 x 4 samples a pixel.
+        !! Each sample row sweeps the edges it crosses, sorted by x, instead
+        !! of testing every edge for every sample.
         type(part_t), intent(inout) :: p
         real, intent(in) :: xy(:, :), col(3), alpha
-        integer :: i, j, i0, i1, j0, j1, a, bb, hits
-        real :: x, y, cov
+        integer :: i, j, i0, i1, j0, j1, a, bb, k, k2, n, nc, m, w, dt
+        integer, allocatable :: hits(:), dir(:)
+        real, allocatable :: xc(:)
+        real :: x, y, cov, t
         i0 = max(1, floor(minval(xy(1, :)) * S))
         i1 = min(p%w, ceiling(maxval(xy(1, :)) * S) + 1)
         j0 = max(1, floor(minval(xy(2, :)) * S))
         j1 = min(p%h, ceiling(maxval(xy(2, :)) * S) + 1)
+        if (i1 < i0) return
+        n = size(xy, 2)
+        allocate (hits(i0:i1), xc(n), dir(n))
         do j = j0, j1
-            do i = i0, i1
-                hits = 0
-                do bb = 0, 3
+            hits = 0
+            do bb = 0, 3
+                y = (real(j - 1) + (bb + 0.5) / 4.0) / S
+                ! crossings: upward edges count +1, downward -1
+                nc = 0
+                do k = 1, n
+                    k2 = mod(k, n) + 1
+                    if ((xy(2, k) <= y) .eqv. (xy(2, k2) <= y)) cycle
+                    nc = nc + 1
+                    xc(nc) = xy(1, k) + (xy(1, k2) - xy(1, k)) * (y - xy(2, k)) / (xy(2, k2) - xy(2, k))
+                    dir(nc) = merge(1, -1, xy(2, k) <= y)
+                end do
+                if (nc == 0) cycle
+                do k = 2, nc
+                    t = xc(k)
+                    dt = dir(k)
+                    m = k - 1
+                    do while (m >= 1)
+                        if (xc(m) <= t) exit
+                        xc(m + 1) = xc(m)
+                        dir(m + 1) = dir(m)
+                        m = m - 1
+                    end do
+                    xc(m + 1) = t
+                    dir(m + 1) = dt
+                end do
+                ! winding at x: the crossings right of x
+                w = sum(dir(1:nc))
+                m = 1
+                do i = i0, i1
                     do a = 0, 3
                         x = (real(i - 1) + (a + 0.5) / 4.0) / S
-                        y = (real(j - 1) + (bb + 0.5) / 4.0) / S
-                        if (inside(xy, x, y)) hits = hits + 1
+                        do while (m <= nc)
+                            if (xc(m) > x) exit
+                            w = w - dir(m)
+                            m = m + 1
+                        end do
+                        if (w /= 0) hits(i) = hits(i) + 1
                     end do
                 end do
-                if (hits == 0) cycle
-                cov = alpha * hits / 16.0
+            end do
+            do i = i0, i1
+                if (hits(i) == 0) cycle
+                cov = alpha * hits(i) / 16.0
                 p%c(1:3, i, j) = col / 255.0 * cov + p%c(1:3, i, j) * (1.0 - cov)
                 p%c(4, i, j) = cov + p%c(4, i, j) * (1.0 - cov)
             end do
@@ -234,27 +274,6 @@ contains
             call fill(p, capsule(xs(k), ys(k), xs(k + 1), ys(k + 1), r), col, 1.0)
         end do
     end subroutine stroke
-
-    pure logical function inside(xy, x, y)
-        real, intent(in) :: xy(:, :), x, y
-        integer :: k, n, w, k2
-        n = size(xy, 2)
-        w = 0
-        do k = 1, n
-            k2 = mod(k, n) + 1
-            if (xy(2, k) <= y) then
-                if (xy(2, k2) > y .and. side(k, k2) > 0.0) w = w + 1
-            else
-                if (xy(2, k2) <= y .and. side(k, k2) < 0.0) w = w - 1
-            end if
-        end do
-        inside = w /= 0
-    contains
-        pure real function side(i, j)
-            integer, intent(in) :: i, j
-            side = (xy(1, j) - xy(1, i)) * (y - xy(2, i)) - (x - xy(1, i)) * (xy(2, j) - xy(2, i))
-        end function side
-    end function inside
 
     ! --- shapes (units) ---------------------------------------------------------
 
