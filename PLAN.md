@@ -34,7 +34,7 @@ server and a window of its own.
 ## F4: Forty as the assistant of the whole environment
 
 Forty is the AI assistant for documents, code, runs and data alike, on Linux, macOS and later
-[Logos](https://github.com/lazy-fortran/logos/blob/main/DESIGN.md). It is one agent with several views: a window in every app, a pane in FortShell, the
+[FortOS](https://github.com/lazy-fortran/fortos/blob/main/DESIGN.md). It is one agent with several views: a window in every app, a pane in FortShell, the
 command `forty`, and MCP for other agents.
 
 | Forty does | It uses |
@@ -42,7 +42,7 @@ command `forty`, and MCP for other agents.
 | read and change documents | operations of the apps through forthost |
 | build, test, change code | fo |
 | start and repeat runs, find data | dat |
-| find passages with source and age | [search](https://github.com/lazy-fortran/logos/blob/main/design/STORE.md#search) of the store |
+| find passages with source and age | [search](https://github.com/lazy-fortran/fortos/blob/main/design/STORE.md#search) of the store |
 | run commands | confined jobs of the [system interface](https://github.com/lazy-fortran/fortstd/blob/main/SYSTEM.md) |
 
 Forty contains no rules of its own for rights, data or builds. These stay with the tools, so that a person, Forty and a foreign agent have the same limits.
