@@ -7,7 +7,7 @@ module forty_apps
     !! window is handled there, so its user sees the change. Apps are
     !! found on the PATH by name: FORTY_APPS (colon-separated) or the known
     !! ones.
-    use iso_c_binding, only: c_int
+    use fortstd_system, only: folder_temporary, system_process_id
     use fortstd, only: status_t, read_file, write_file, str_to_bytes
     use forty_brain, only: json_value, json_pairs, pair_t
     implicit none
@@ -239,21 +239,9 @@ contains
         !! A file of this process in the temporary directory.
         character(*), intent(in) :: name
         character(len=:), allocatable :: path
-        character(len=1024) :: dir
-        integer :: n
-        call get_environment_variable("TMPDIR", dir, n)
-        if (n == 0) dir = "/tmp"
-        path = trim(dir) // "/forty-" // itoa(getpid_c()) // "-" // name
+        call folder_temporary(path)
+        path = path // "/forty-" // itoa(system_process_id()) // "-" // name
     end function scratch
-
-    integer function getpid_c()
-        interface
-            integer(c_int) function getpid() bind(C, name="getpid")
-                import :: c_int
-            end function getpid
-        end interface
-        getpid_c = getpid()
-    end function getpid_c
 
     function lower(s) result(t)
         character(*), intent(in) :: s

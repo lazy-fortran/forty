@@ -11,7 +11,9 @@ module forty_cli
     !!                                     (FORTY_ENDPOINT, FORTY_MODEL,
     !!                                     FORTY_KEY, FORTY_EFFORT: high)
     use fortmcp, only: mcp_server_t, mcp_server_init, mcp_server_add_tool, mcp_server_run, mcp_extract_param
+    use iso_fortran_env, only: int64
     use fortstd_json_build, only: json_escape_string
+    use fortstd_system, only: time_sleep
     use forty_apps, only: app_t, apps_find, app_for, app_tool, app_call, VERBS
     use forty_brain, only: brain_t, brain_ask, brain_poll, brain_results, brain_tools, brain_images, json_value, &
         BRAIN_BUSY, BRAIN_DONE, BRAIN_FAILED, BRAIN_CALLS
@@ -186,7 +188,7 @@ contains
         do
             call ask_step(b, out, finished, failed)
             if (finished) return
-            call execute_command_line("sleep 0.05")
+            call time_sleep(50000000_int64)
         end do
     end subroutine ask
 
