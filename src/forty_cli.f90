@@ -16,7 +16,7 @@ module forty_cli
     use fortstd_system, only: time_sleep
     use forty_apps, only: app_t, apps_find, app_for, app_tool, app_call, VERBS
     use forty_brain, only: brain_t, brain_ask, brain_poll, brain_results, brain_tools, brain_images, json_value, &
-        BRAIN_BUSY, BRAIN_DONE, BRAIN_FAILED, BRAIN_CALLS
+        BRAIN_BUSY, BRAIN_DONE, BRAIN_CALLS
     implicit none
     private
 
