@@ -7,7 +7,7 @@ module forty_window
     use fortui_backends, only: ui_init
     use fortui_layout, only: layout_available
     use forty_face, only: forty_t, forty_frame, forty_busy, forty_say, forty_react, forty_set_cheek
-    use forty_brain, only: brain_t, BRAIN_IDLE
+    use forty_brain, only: brain_t
     use forty_cli, only: ask_start, ask_step
     implicit none
     private
