@@ -283,15 +283,15 @@ contains
     end subroutine ask_step
 
     subroutine headless_network()
-        !! FortUI without a window, with its POSIX network for the model's
+        !! FortUI without a window, with its network of the system for the model's
         !! stream (a window brings its own).
         use iso_c_binding, only: c_null_funptr
         use fortui_backends, only: ui_init
         use fortui_net, only: net_use
-        use fortui_net_posix, only: posix_transport
+        use fortui_net_system, only: system_transport
         integer :: stat
         call ui_init("headless", 80, 24, "forty", stat=stat)
-        call net_use(posix_transport(c_null_funptr))
+        call net_use(system_transport(c_null_funptr))
     end subroutine headless_network
 
     ! --- helpers --------------------------------------------------------------------------
