@@ -42,7 +42,7 @@ command `forty`, and MCP for other agents.
 | read and change documents | operations of the apps through forthost |
 | build, test, change code | fo |
 | start and repeat runs, find data | dat |
-| find passages with source and age | search of the store |
+| find passages with source and age | [search](https://github.com/lazy-fortran/fortstor/blob/main/DESIGN.md#search) of the store |
 | run commands | confined jobs of the [system interface](https://github.com/lazy-fortran/fortstd/blob/main/SYSTEM.md) |
 
 Forty contains no rules of its own for rights, data or builds. These stay with the tools, so that a person, Forty and a foreign agent have the same limits.
