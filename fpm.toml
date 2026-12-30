@@ -22,7 +22,7 @@ main = "forty.f90"
 
 [dependencies]
 fortstd = { git = "https://github.com/lazy-fortran/fortstd.git", rev = "6ecef9d0ccc33817b6fc8398061ef749d118e2e1" }
-fortui = { git = "https://github.com/lazy-fortran/fortui.git", rev = "cead856071b1139fa2fe2b304b287a21cb9a75db" }
+fortui = { git = "https://github.com/lazy-fortran/fortui.git", rev = "3e260e3a9f910c2b41ecea4830cc681619fdfcc0" }
 fortmcp = { git = "https://github.com/lazy-fortran/fortmcp.git", rev = "0ee885971ad36a7904f1dc748f43025be82c7ffb" }
 
 [extra.fo]
