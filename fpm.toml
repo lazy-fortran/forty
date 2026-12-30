@@ -21,6 +21,9 @@ source-dir = "app"
 main = "forty.f90"
 
 [dependencies]
-fortstd = { git = "https://github.com/lazy-fortran/fortstd.git", rev = "41e297eddaa1f1d662d36a9ee268e27c1882b679" }
-fortui = { git = "https://github.com/lazy-fortran/fortui.git", rev = "780a0d3408572b800a4cd83e6ad3e711e9078208" }
-fortmcp = { git = "https://github.com/lazy-fortran/fortmcp.git", rev = "0c1a132e39704819c8f91a32dad995b4412cda87" }
+fortstd = { git = "https://github.com/lazy-fortran/fortstd.git", rev = "6c433d9685202db19f4b3ed5929fa8a38aa0181d" }
+fortui = { git = "https://github.com/lazy-fortran/fortui.git", rev = "25a08929fb1f018839914a1c087a23be59e65567" }
+fortmcp = { git = "https://github.com/lazy-fortran/fortmcp.git", rev = "394788c4ed3072bb47f2d37f2598c442c121797e" }
+
+[extra.fo]
+raise-pins = true
