@@ -21,8 +21,8 @@ source-dir = "app"
 main = "forty.f90"
 
 [dependencies]
-fortstd = { git = "https://github.com/lazy-fortran/fortstd.git", rev = "6ecef9d0ccc33817b6fc8398061ef749d118e2e1" }
-fortui = { git = "https://github.com/lazy-fortran/fortui.git", rev = "3e260e3a9f910c2b41ecea4830cc681619fdfcc0" }
+fortstd = { git = "https://github.com/lazy-fortran/fortstd.git", rev = "d2916a1fb772fe8fcf8c60c3f6aca780e56a3e8e" }
+fortui = { git = "https://github.com/lazy-fortran/fortui.git", rev = "7f1e4851b04e2878ab9722e597acd86bb71ddfd1" }
 fortmcp = { git = "https://github.com/lazy-fortran/fortmcp.git", rev = "0ee885971ad36a7904f1dc748f43025be82c7ffb" }
 
 [extra.fo]
